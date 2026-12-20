@@ -5,6 +5,9 @@ let
       -- cycle itself share it, and xs is not in front of it
       Y = \f.(\x.x x) (\x.f (x x));
       rec = Y (\rec\x\xs\ys\p.p x (xs rec ys));
-      cat = xs rec    -- cat ys = xs followed by ys
-    in Y cat          -- cyc = cat cyc
-in cycle
+      prependxs = xs rec
+    in Y prependxs
+in cycle  -- 82 bits
+
+-- test with 
+-- (./blc blc lists/cycle.lam  | ./uni deflate; echo -n blah) | ./uni

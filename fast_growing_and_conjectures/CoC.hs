@@ -2,6 +2,9 @@ import Data.List
 import Control.Monad
 import Debug.Trace
 
+-- Lam and Pi can be joined into LamPi since in typing t:T t is Pi iff T is a sort
+-- as exploited in https://github.com/maxilism/busy-beaver-research/tree/main/support/verification/lambda-ski/zfc-coc-1213-3213-milestones
+
 -- HOAS CoC terms with de-Bruijn level for show
 data Closed = Box | Star | Var Integer | Lam Closed (Closed -> Closed) | Pi Closed (Closed -> Closed)| App Closed Closed
 
@@ -133,12 +136,12 @@ gen = [] : axiom : map geni [2..] where
 altmain = putStrLn "Look Ma, no subst " >> mapM_ (\(i,l) -> do
          putStr "EXPAND "
          print i
-         mapM_ print l
+         -- mapM_ print l
          putStr "length "
          print $ length l
          putStr "sumsize "
          print . sum . map (\(Judge trm _ _) -> 1 + size (close trm)) $ l
-       ) (zip [0..6] gen0)
+       ) (zip [0..31] gen)
 
 derive :: Integer -> String
 derive n = show n ++ "^" ++ show (foldr (\(Judge trm _ _) b -> b * size (close trm)) 1 (gen0!!fromIntegral n))

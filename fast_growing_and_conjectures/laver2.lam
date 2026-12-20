@@ -28,9 +28,20 @@ let
   laver = (\x.x x) (\self\a\b. a (\a1. let
     go = let
       dbl = \x.x x;
-      revpos = dbl (\rp\t\h\r.h (\_. t (rp rp) (\z.z r h)) r); -- reverse positive prefix and append r
+      -- reverse positive prefix and append r
+      revpos = dbl (\rp\t\h\r.h (\_. t (rp rp) (\z.z r h)) r);
       iterate = dbl (\it\x\z.z (it it (dbl self x a1)) x)
     in dbl (let ls = iterate a1 revpos in \r\z.z (ls (r r)) z)
   in go b) b)
-in
-  laver -- 6 6
+in laver -- 6 6
+
+--      0 1 2 3 4 5 6 7 8
+--    +------------------
+--  0 | 0 1 2 3 4 5 6 7 8
+--  1 | 0 0 0 0 0 0 0 0 0
+--  2 | 0 1 0 1 0 1 0 1 0
+--  3 | 0 2 0 2 0 2 0 2 0
+--  4 | 0 1 2 3 0 1 2 3 0
+--  5 | 0 4 0 4 0 4 0 4 0
+--  6 | 0 1 4 5 0 1 4 5 0
+--  7 | 0 2 4 6 0 2 4 6 0 
