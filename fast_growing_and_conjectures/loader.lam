@@ -1,113 +1,83 @@
--- Discord user DropperAUGL wrote a python program for optimizing lambda calculus binaries
--- by beam searching on beta expansions and reductions, that led to optimizing loader from
--- 1850 bits down to 1797. a9lim reduced it to 1781 with three beta-convertible moves found
--- by a certified local search: see the comments at pilam, sers and rules.
-
-let  derive = (let
-  -- 
-  Y = \f. (\x. x x) (\x. f(x x));
-  id = \x.x;
-  -- function composition
-  comp = \f\g\x. f (g x);
-  -- Church numerals
-  C0 = \f\x.x;
-  C1 = id;
-  Csucc = \n\f\x. f (n f x);
-  C2 = Csucc C1;
-  Cpow = \m\n. n m;
-  -- Maybe monad
-  Just = \x\j\n. j x;
-  Nothing    = \j\n. n;
-  -- Booleans
-  T = \x\y. x;
-  F = \x\y. y;
-  eqb = \b1\b2.b1 b2 (b2 b1 T); -- boolean equality	29 bits -- found by Marvin Borner
-  -- list ops
-  nil = F;
-  cons = \x\y\z.z x y;
-  head = \l.l T;
-  tail = \l.l F;
-  -- Drop numerals
-  D0    = id;
-  Dsucc = \drop\list. drop list F;
-
-  judge = \ctx\typ\trm\z.z ctx typ trm;
-
-  -- list equality		131 bits
-  eql = \eq. let go = Y (\g\l\m. l (\t\l1\_. m (\t2\m1\F. eq t t2 (g l1 m1) F) F) (m (\b\m1\_. l) T)) in go;
-
-  -- term constructors
-  pilam   = \bp\ta\fb \pla. (\t\bs\vr. t) (pla (Just bp) ta fb); -- = \pla\bs\vr. pla (Just bp) ta fb
-                              -- dropping bs and vr after the pla call is shorter once inlined
-  -- app  = \ta\tb    \pla\bs\vr. pla Nothing ta tb; -- repeated below in rules def for optimization
-  sort    = \bx       \pla\bs\vr. bs bx;
-  var     = \v        \pla\bs\vr. vr v;
-  case = \t \pla\bs\vr. t pla bs vr;
-
-  -- environment of free variables [C1 consF, C2 consF, .. ]			89 bits
-  freevars = let
-    go = Y (\g\pre. let preF = \tl. pre (cons F tl) in cons (var preF) (g preF))
-  in go id;
-
-  -- close an open term
-  close = \ot. ot freevars;
-
-  -- serialize closed term t before list tl at abstraction depth d		354 bits
-  -- serb and serd are bound together, next to d, so neither sits inside the other
-  sers = Y (\ser\d. (\serb\serd. \t\tl. let cT = cons T; cF = cons F in case t
-    (\mb\ta\tb. cT (serd ta (mb (\bp. cT (cons bp (serb tb tl)))
-                                  (cF (serd tb tl)))))
-    (\bx.       cF (cT (cons bx tl)))
-    (\v.        v (d cF (cF (cT tl)))))
-    (\tb. ser (Csucc d) (tb (var (d tail))))   -- serb: serialize binder body tb at depth d+1
-    (ser d));                                  -- serd: serialize at depth d
-
-  -- serialize an open term, e.g.
-  -- ser (\env. λ*.0) = ser (\env. pilam F (sort F)    id     ) = "0 101 0 1 110"
-  -- ser (\env. λ*.1) = ser (\env. pilam F (sort F) (head env)) = "0 101 0 1 1110"
-  ser = \ot. sers C0 (close ot) nil;
-
-  -- open term equality		623 bits
-  eqt = \ot1\ot2. eql eqb (ser ot1) (ser ot2);
-
-  -- context equality		660 bits
-  eqc = eql eqt;
-
-  -- lift an open term
-  lift = \ot\env. ot (tail env);
-
-  -- rules 2+3+4+5+6		-- 1479 bits
-  rules = \jdg0\jdg. jdg0 (\ctx0\typ0\trm0. jdg (\ctx. eqc ctx0 ctx (\typ\trm (\iApp\trm_ctx\isSort
-    let
-      weaken = isSort (\y\z. z (judge trm_ctx (lift typ0) (lift trm0)) y) id;
-      iLamPi = ctx (\tp\ctx1. cons ( let
-           abstract = \bp\ta\fb. \env. (pilam bp (ta env) (\x. fb (cons x env)))
-         in judge ctx1 (isSort id (abstract T tp) typ) (abstract isSort tp trm)));
-      iVar   = \tl. isSort (cons (judge trm_ctx (lift trm) head) tl) tl
-    in \tl. weaken (iApp (\bx. id) (\v. id) (iLamPi (iVar tl))) -- iApp's sort and var cases
-  )
-  (case (close typ0) (let  -- iApp, defined outside the let and taking its last two cases late
-      app_typ0_trm0 = \apply. judge ctx (apply typ0 trm) (apply trm0 trm)
-    in \mb\ta. mb (\bp. eqt (\_.ta) typ (\tb. \y\z. z (let
-          apply = \ot1\ot2. \env. (let t1 = ot1 env in t1
-              (\mb\_\tb. mb (\bp. tb))
-              (\_.       id)
-              (\_.       id)
-              (let app = \ta\tb\pla\bs\vr. pla Nothing ta tb in app t1)) (ot2 env) -- repeat app def for optimization
-         in app_typ0_trm0 apply) y))))
-  (cons trm ctx)
-  (\t. case (close typ) (\_\_\_. \f.f) (\_.     \f.t) (\_.     \f.f))
-  ) (\typ\trm. id)));
-
-  in \n. let
-    ffold = \f. let go = Y (\g\l.l (\h\t\z.f h (g t z))) in go; -- fold with 2nd/3rd arguments flipped
-    axiom = judge nil (\_. sort T) (\_. sort F);
-    expand = \l. ffold (\j1. ffold (\j2. comp (rules j1 j2)) l id) l (cons axiom nil);
-    length  = \l\f. ffold (\_. f) l;
-    sizepower = ffold (\jdg. jdg (\_\_\trm. length (ser trm)))
-  in sizepower (n expand nil) n);                                       -- 1745 bits
-
-  2 = \f\x. f (f x)
-in 2 2 2 derive 2						-- 1781 bits / 222.625 bytes
-
--- derive 2 = sizetower [* |- * : □,* |- 0 : *, |- * : □] 2 = ((2^3)^3)^3 = 2^27
+-- 1130-bit adaptation of coc-1193.lam and coc-lcp-1187.lam by maxilism, CC BY 4.0.
+-- https://github.com/maxilism/busy-beaver-research/tree/bcea68f723331b92d13e0522fc91298fb720d553/proofs/lambda/coc-1193-zfc-1385-2340/coc
+-- https://github.com/maxilism/busy-beaver-research/tree/bcea68f723331b92d13e0522fc91298fb720d553/proofs/lambda/coc-1193-zfc-1385-2340/coc
+let s =
+\D.\f.
+  (let S = \x.\n.\c. c (\a.\b. a) x in          -- S x = Cons Nil x (Star = S Nil)
+   D
+     (let V = \k. S (S k) in                    -- Var k = S (S (S^k Nil))
+      (let v0 = V (\a.\b. a) in                 -- Var 0 = S (S Nil), shared by hLift & doExt
+       \appFn.\vs.
+         -- Hereditary substitution h env t (self-app fixed point, zero outer Y overhead):
+         let h =
+           let h0 = \h0.
+             let self = h0 h0 in
+             \env.
+               (let hLift = self (\n. n v0 (\u.\m. self vs (env m))) in
+                \hf.\t.
+                  t t                           -- Nil (Box) -> Box; Cons x y -> branch
+                    (\x.\y.
+                      x (y t (\u. env))         -- x = Nil: Star -> Star; Var k -> env k
+                        (let appBr = appFn self (hf y) (hf x) in
+                         \a.\b.
+                           y (let bind = \c. c (hf a) (hLift b) in
+                              \n.\c. c (\u. bind) (\a.\b.a))
+                             (\u.\v. appBr))))
+                 (self env)
+           in h0 h0
+         in
+         -- One Automath lambda-C+ inference stage:
+         \r.\G.\c.
+           let step =
+             r G
+               (\t1.
+                 -- Context extension: extend G with (Var 0 : shift t1) and emit Pi / Lam
+                 let doExt =
+                   r
+                     (let sh = h vs in
+                      \c2.\w2. c2 v0 (sh t1) (G (\v.\Tv. c2 (sh v) (sh Tv)) w2))
+                     (let P1 = \x.\n.\c. c (\a.\b. b t1 x) (\a.\b. a) in
+                      \t2.
+                        let cb = c (P1 t2) in
+                        \T2.\w.
+                          -- Automath lambda-C+: always emit the lambda.
+                          -- Emit Pi as well exactly when T2 is Box or Star.
+                          (let pi = cb T2 in
+                           T2 pi (\x2.\y2. y2 x2 (\a.\b. y2) pi (\u.\v.\k. k)))
+                          (cb (P1 T2) w))
+                 in
+                 -- Dispatch on type T1: Box/Star -> doExt; Bind A B -> App elim via shared appFn
+                 \T1.
+                   T1 doExt
+                     (let on =
+                        \A.
+                          let appStep =
+                            r G
+                              (\u.
+                                (let eq0 = \eq0.
+                                  let eq = eq0 eq0 in
+                                  \p.\k.\q.
+                                    p (q (\x. k (k x)) (\a.\b.\z. z))
+                                      (\p1.\p2. q (\z. z) (\q1. eq p2 (eq p1 k q1)))
+                                in eq0 eq0)
+                                  A
+                                  (let ap = appFn h u in c (ap t1) (ap T1)))
+                          in
+                          \B. appStep
+                      in
+                      \x1.\y1. y1 (x1 doExt on) (\a.\b.\q. q)))
+           in
+           \w. G c (step w))
+       -- Shared normal-form application/beta-reduction helper `appFn h rb ra` (used in BOTH h & on):
+       (\h.\rb.\ra.
+         ra ra
+           (\rx.\ry.
+             ry (rx ry (\A. h (\n. n rb (\v. V))))   -- Bind A body -> subst [0 := rb] body
+                (\u.\v.\n.\c. c ra rb)))             -- neutral     -> Cons ra rb
+       (\j. S (V j)))                                -- vs j = S (V j) = Var (j+1)
+     (\x. x)                                         -- stage 0: empty
+     (\c. c (S (\a.\b. a)) (\a.\b. a)))              -- base context: Star : Box
+  -- Count emitted judgments. Equal domains already multiply emissions.
+  (\t.\u. f)
+in
+s (s (\a. a)) s (\a. a)
