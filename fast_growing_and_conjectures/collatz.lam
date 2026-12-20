@@ -2,13 +2,16 @@
 let
   0 = \f\x.x;
   succ = \n\f\x.f (n f x);
+  false = \t\f. f;
 
-  -- Swap the pair (a b, b) and apply f to the new second component.
-  advancePair = \f\k\a\b. k (\c.b) (f (a b));
-  second = \a\b.b;
-
-  -- With a = n f, the initial pair at b = x is (f^n x, x).
-  collatz = \n\f. n (advancePair f) second (n f);
+  -- This is using a non-homogeneous pair; the first element is a
+  -- function that's either (n f) or (\_. f^k x) for some k, where n,
+  -- f, and x are the arguments of `collatz`.  The second element is
+  -- always some f^k x, with k = 0 on the first iteration. So in the
+  -- first step, (a b) expands to f^n x, while in all later
+  -- iterations, the b is discarded.
+  swapsucc = \f\c\a\b. c (\_. b) (f (a b));
+  collatz = \n\f\x. n (swapsucc f) false (n f) x;
   -- 59 bits λλ2(λλλ3(λ2)(4(21)))(λλ1)(21)
 
                       C0 = collatz 0; -- 0
