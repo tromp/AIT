@@ -7,6 +7,5 @@ let
   -- 1-tuple
   T = \x\y. y x;
 
-  -- dyn is bound inside \n\m, next to its two uses
-  min = \n\m. let dyn = \n. n T (K n) in dyn n (dyn m);
-in min -- 3 2
+  min = \n\m. let foo = \n. n T (K n) in foo n (foo m);  -- 49 bits
+in min 3 2

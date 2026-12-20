@@ -31,4 +31,4 @@ let
     laver = \a. a (\b. idx b (go (pred a)))
   in laver)
 in
-  laver -- 7 3
+  laver -- 6 2 -- FAULTY

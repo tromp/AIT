@@ -41,6 +41,6 @@
       100 = 2 10
    in 100) tk (B0 (B0 B1))); -- tailarg is K (K Nil)
 
-in 100squares
+in squares
 
 -- test with ./blc run squares.lam

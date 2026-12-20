@@ -2,10 +2,7 @@ let
   0 = \x\y.x;
   1 = \x\y.y;
 
-  -- all cont = TREE (\free.term)
-  -- Every code starts with two bits, so all takes both up front:
-  -- abstraction and application share the parse of their first subterm,
-  -- and a variable's second bit is also the first bit of the rest.
+  -- all cont = TREE (cont (\free.term))
   all = \cont\bit0\bit1.bit0
     (all (\exp.bit1
       (cont (\args\arg.exp (\z.z arg args)))
@@ -20,3 +17,4 @@ let
   3 = blc 0 0 0 0 0 1 1 1 0 0 1 1 1 0 0 1 1 1 0 1 0;
 
 in blc -- 2 (3 2)
+
