@@ -4,22 +4,38 @@ let
   succ = \n\f\x.f (n f x);
   false = \t\f. f;
 
+  swapsucc = \f\c\a\b. c (\_. b) (f (a b));
+  collatz = \n\f\x. n (swapsucc f) false (n f) x;
+
   -- This is using a non-homogeneous pair; the first element is a
   -- function that's either (n f) or (\_. f^k x) for some k, where n,
   -- f, and x are the arguments of `collatz`.  The second element is
   -- always some f^k x, with k = 0 on the first iteration. So in the
   -- first step, (a b) expands to f^n x, while in all later
   -- iterations, the b is discarded.
-  swapsucc = \f\c\a\b. c (\_. b) (f (a b));
-  collatz = \n\f\x. n (swapsucc f) false (n f) x;
+
+  -- collatz 0 = \f\x. 0 (swapsucc f) false (0 f) x
+  --           = \f\x. false (0 f) x
+  --           = \f\x. x
+  --           = 0
+  -- collatz 1 = \f\x. 1 (swapsucc f) false (1 f) x
+  --           = \f\x. swapsucc f false (1 f) x
+  --           = \f\x. false (\_. x) (f (1 f x))
+  --           = \f\x. f (f x)
+  --           = 2
+  -- collatz 2 = \f\x. 2 (swapsucc f) false (2 f) x
+  --           = \f\x. swapsucc f (swapsucc f false) (2 f) x
+  --           = \f\x. swapsucc f false (\_. x) (f (2 f x))
+  --           = \f\x. false (\_. 3 f x) (f x)
+  --           = \f\x. f x
+  --           = 1
+  -- collatz 3 = \f\x. 3 (swapsucc f) false (3 f) x
+  --           = \f\x. swapsucc f (swapsucc f (swapsucc f false)) (3 f) x
+  --           = \f\x. swapsucc f (swapsucc f false) (\_. x) (f (3 f x))
+  --           = \f\x. swapsucc f false (\_. 4 f x) (f x)
+  --           = \f\x. false (\_. f x) (f (4 f x))
+  --           = \f\x. 5 f x
+  --           = 5
   -- 59 bits λλ2(λλλ3(λ2)(4(21)))(λλ1)(21)
 
-                      C0 = collatz 0; -- 0
-  1 = succ 0;         C1 = collatz 1; --   2
-  2 = succ 1;         C2 = collatz 2; -- 1
-  3 = succ 2;         C3 = collatz 3; --   5
-  4 = succ 3;         C4 = collatz 4; -- 2
-  5 = succ 4;         C5 = collatz 5; --   8
-  6 = succ 5;         C6 = collatz 6; -- 3
-  7 = succ 6;         C7 = collatz 7  --   11
 in collatz

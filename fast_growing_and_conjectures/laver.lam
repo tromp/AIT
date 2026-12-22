@@ -30,7 +30,7 @@ let
    C2 = succ C1;
    C16 = C2 C2 C2;
   in Laver mx C1 C16 aBort (go (C2 mx))
-in go T1 -- 201 bits with slack 6
+in go T1 -- 201 bits with slack 6 -- 199 bits with C1 replaced by C2 (2nd row periods)
 
 -- Laver mx C1 C16 = laver Cn with either n=mx or n<mx:
 --   laver Cmx aBort = laver aBort = T1
